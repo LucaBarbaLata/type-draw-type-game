@@ -1,12 +1,17 @@
 package net.czedik.hermann.tdt;
 
-import java.io.BufferedOutputStream;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.ByteChannel;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +27,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import javax.imageio.ImageIO;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -78,6 +85,9 @@ public class Game {
 
     /** Number of rounds in PICTURE_PERFECT mode: one upload round followed by one draw round. */
     private static final int PICTURE_PERFECT_ROUNDS = 2;
+
+    /** Stands in for the text of a player who did not type anything (same text as in the webapp). */
+    private static final String NO_RESPONSE = "(no response)";
 
     private static final byte[] JPEG_MAGIC = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
     private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
@@ -706,7 +716,7 @@ public class Game {
 
     private PlayerState getUploadState(Player player) {
         GameMode mode = gameState.gameMode != null ? gameState.gameMode : GameMode.CLASSIC;
-        return new UploadState(gameState.round + 1, gameState.gameMatrix.length, gameState.roundTimerSeconds, mode,
+        return new UploadState(gameState.round + 1, gameState.gameMatrix.length, getRemainingRoundSeconds(), mode,
                 getOtherFinishedPlayers(player));
     }
 
@@ -745,7 +755,7 @@ public class Game {
             selfReady = teamReadyPlayerIds.contains(player.id());
         }
         return new DrawState(gameState.round + 1, gameState.gameMatrix.length, text, referenceImageSrc,
-                mapPlayerToPlayerInfo(previousPlayer), gameState.roundTimerSeconds, mode, teamPartner,
+                mapPlayerToPlayerInfo(previousPlayer), getRemainingRoundSeconds(), mode, teamPartner,
                 selfReady, partnerReady, spectatorClients.size(), getOtherFinishedPlayers(player));
     }
 
@@ -767,13 +777,13 @@ public class Game {
             }
         }
         if (gameState.round == 0) {
-            return new TypeState(roundOneBased, rounds, null, null, gameState.roundTimerSeconds, mode, teamPartner);
+            return new TypeState(roundOneBased, rounds, null, null, getRemainingRoundSeconds(), mode, teamPartner);
         } else {
             int storyIndex = getCurrentStoryIndexForPlayer(player);
             String imageFilename = getStoryByIndex(storyIndex).elements[gameState.round - 1].content;
             Player previousPlayer = getPreviousPlayerForStory(storyIndex);
             return new TypeState(roundOneBased, rounds, getDrawingSrc(imageFilename),
-                    mapPlayerToPlayerInfo(previousPlayer), gameState.roundTimerSeconds, mode, teamPartner);
+                    mapPlayerToPlayerInfo(previousPlayer), getRemainingRoundSeconds(), mode, teamPartner);
         }
     }
 
@@ -1120,6 +1130,7 @@ public class Game {
     private void startGame() {
         log.info("Game {}: Starting (mode={})", gameId, gameState.gameMode);
         gameState.state = GameState.State.Started;
+        restartRoundClock();
 
         if (gameState.gameMode == GameMode.HOT_POTATO) {
             startHotPotatoGame();
@@ -1527,7 +1538,7 @@ public class Game {
         }
         String text = typeAction.text();
         if (StringUtils.isEmpty(text)) {
-            text = "(no response)";
+            text = NO_RESPONSE;
         }
         int maxTextLength = 2000; // same limit as in webapp code
         if (text.length() > maxTextLength) {
@@ -1614,6 +1625,12 @@ public class Game {
 
         if (!isDrawRound()) {
             log.warn("Game {}: Ignoring draw in type round {}", gameId, gameState.round);
+            return;
+        }
+
+        if (gameState.gameMode == GameMode.PICTURE_PERFECT && startsWith(image, JPEG_MAGIC)) {
+            // Drawings are always PNG: this is a photo that arrived only after the upload round had timed out
+            log.warn("Game {}: Ignoring late photo upload from player {}", gameId, player.id());
             return;
         }
 
@@ -1752,12 +1769,89 @@ public class Game {
         updateStateForSpectators();
     }
 
+    // ---- Round timer ---------------------------------------------------------
+
+    /**
+     * Whether the current round is limited in time. Hot Potato has a timer of its own, see {@link #hotPotatoTick()}.
+     */
+    public boolean hasRoundTimer() {
+        return gameState.state == GameState.State.Started && gameState.gameMode != GameMode.HOT_POTATO
+                && gameState.roundTimerSeconds > 0;
+    }
+
+    public int getRound() {
+        return gameState.round;
+    }
+
+    public int getRoundTimerSeconds() {
+        return gameState.roundTimerSeconds;
+    }
+
+    /** Gives the current round its full time (again). */
+    public void restartRoundClock() {
+        gameState.roundDeadlineMillis = System.currentTimeMillis() + gameState.roundTimerSeconds * 1000L;
+    }
+
+    /**
+     * Seconds left in the current round, or 0 if there is no round timer. Never 0 with a timer, because clients
+     * would take that for an unlimited round.
+     */
+    private int getRemainingRoundSeconds() {
+        if (!hasRoundTimer()) return 0;
+        long remaining = Math.ceilDiv(gameState.roundDeadlineMillis - System.currentTimeMillis(), 1000L);
+        return (int) Math.clamp(remaining, 1, gameState.roundTimerSeconds);
+    }
+
+    /**
+     * Called by GameManager when the round has been over for a while. Clients submit on their own when their time
+     * is up, so whoever is still missing has lost connection: their part is filled in, so that the others can go on.
+     * Does nothing if nobody is connected, since then there is nobody to go on for.
+     *
+     * @return whether the round was finished
+     */
+    public boolean finishRoundAfterTimeout() throws IOException {
+        if (!hasRoundTimer()) return false;
+        if (clientToPlayer.isEmpty()) {
+            log.info("Game {}: Time for round {} is up, but no player is connected", gameId, gameState.round);
+            return false;
+        }
+        for (Story story : gameState.stories) {
+            if (story.elements[gameState.round] != null) continue;
+            story.elements[gameState.round] = switch (getRoundKind(gameState.round)) {
+                case TYPE -> StoryElement.createTextElement(NO_RESPONSE);
+                case DRAW -> StoryElement.createImageElement(storeBlankImage());
+                case UPLOAD -> StoryElement.createPhotoElement(storeBlankImage());
+            };
+        }
+        log.info("Game {}: Time for round {} is up, filled in the missing submissions", gameId, gameState.round);
+
+        checkAndHandleRoundFinished();
+        updateStateForAllPlayers();
+        return true;
+    }
+
+    /** Stores an empty canvas (same size as in the webapp) and returns its filename. */
+    private String storeBlankImage() throws IOException {
+        BufferedImage image = new BufferedImage(1440, 1080, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+        graphics.dispose();
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", png);
+
+        String imageName = UUID.randomUUID() + ".png";
+        Files.write(gameDir.resolve(imageName), png.toByteArray(), StandardOpenOption.CREATE_NEW);
+        return imageName;
+    }
+
     private void checkAndHandleRoundFinished() {
         if (isCurrentRoundFinished()) {
             latestSpectatorSnapshots.clear();
             teamReadyPlayerIds.clear();
             roundChatMessages.clear();
             gameState.round++;
+            restartRoundClock();
 
             if (isGameFinished()) {
                 gameState.state = GameState.State.Finished;
@@ -1771,10 +1865,28 @@ public class Game {
         return gameState.round >= gameState.gameMatrix.length;
     }
 
+    /**
+     * Writes the state to a temporary file which then replaces the previous one, so that a crash or power loss
+     * while writing leaves the previous state intact instead of a truncated file.
+     */
     public void storeState() {
         log.info("Game {}: Storing state", gameId);
-        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(gameDir.resolve(STATE_FILENAME)))) {
-            JSONHelper.objectMapper.writeValue(out, gameState);
+        Path stateFile = gameDir.resolve(STATE_FILENAME);
+        Path tempFile = gameDir.resolve(STATE_FILENAME + ".tmp");
+        try {
+            ByteBuffer json = ByteBuffer.wrap(JSONHelper.objectMapper.writeValueAsBytes(gameState));
+            try (FileChannel channel = FileChannel.open(tempFile, StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                while (json.hasRemaining()) {
+                    channel.write(json);
+                }
+                channel.force(true); // the content must be on disk before the rename is
+            }
+            try {
+                Files.move(tempFile, stateFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempFile, stateFile, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             log.error("Game {}: Error storing state", gameId, e);
         }

@@ -29,6 +29,11 @@ public class GameState {
     public int roundTimerSeconds = 0;
 
     /**
+     * When the time for the current round is up (epoch milliseconds). Only meaningful with a round timer.
+     */
+    public long roundDeadlineMillis = 0;
+
+    /**
      * Maximum number of players. 0 means unlimited.
      */
     public int maxPlayers = 0;

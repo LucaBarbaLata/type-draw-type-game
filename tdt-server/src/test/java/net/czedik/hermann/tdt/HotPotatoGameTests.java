@@ -94,7 +94,7 @@ class HotPotatoGameTests {
     }
 
     private static ScheduledExecutorService executor(GameManager manager) {
-        return (ScheduledExecutorService) ReflectionTestUtils.getField(manager, "hotPotatoExecutor");
+        return (ScheduledExecutorService) ReflectionTestUtils.getField(manager, "timerExecutor");
     }
 
     private void start(TestClient client) {

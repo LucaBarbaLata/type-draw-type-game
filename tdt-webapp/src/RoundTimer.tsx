@@ -38,14 +38,17 @@ const RoundTimer = ({
   const onTickRef = React.useRef(onTick);
   onTickRef.current = onTick;
   const prevUrgentRef = React.useRef(false);
+  const expiredRef = React.useRef(false);
 
+  // The server sends the time that is left with every state update, so this keeps the display in sync with it
   React.useEffect(() => {
-    setRemaining(seconds);
-    prevUrgentRef.current = false;
+    if (!expiredRef.current) setRemaining(seconds);
   }, [seconds]);
 
   React.useEffect(() => {
     if (remaining <= 0) {
+      if (expiredRef.current) return;
+      expiredRef.current = true;
       onExpireRef.current();
       return;
     }

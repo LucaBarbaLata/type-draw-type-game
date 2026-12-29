@@ -47,10 +47,14 @@ public class GameManager {
 
     private static final String CHARACTERS_WITHOUT_AMBIGUOUS = "23456789abcdefghijkmnpqrstuvwxyz";
     private static final int GAME_ID_LENGTH = 5;
+
+    /** How long after the end of a round the submissions of connected clients may still arrive. */
+    private static final int ROUND_GRACE_SECONDS = 10;
+
     private static final Pattern gameIdPattern = Pattern
             .compile("[" + CHARACTERS_WITHOUT_AMBIGUOUS + "]{" + GAME_ID_LENGTH + "}");
 
-    private final ScheduledExecutorService hotPotatoExecutor = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService timerExecutor = Executors.newSingleThreadScheduledExecutor();
 
     // guarded by this
     private final Map<String, GameLoader> gameLoaders = new HashMap<>();
@@ -63,6 +67,9 @@ public class GameManager {
 
     // IDs of the Hot Potato games that have a tick scheduled. guarded by this
     private final Set<String> hotPotatoTimers = new HashSet<>();
+
+    // Game ID -> the round for which a timeout is scheduled. guarded by this
+    private final Map<String, Integer> roundTimers = new HashMap<>();
 
     private final Path gamesPath;
 
@@ -128,6 +135,7 @@ public class GameManager {
                 }
                 // Timers do not survive a server restart, so the first one back in the game starts it again
                 ensureHotPotatoTimer(game);
+                ensureRoundTimer(game);
                 return actionHandler.apply(game);
             });
         } finally {
@@ -279,7 +287,9 @@ public class GameManager {
     }
 
     private GameRef getGameRefForClient(Client client) {
-        return clientToGameRef.get(client);
+        synchronized (this) {
+            return clientToGameRef.get(client);
+        }
     }
 
     public void handleSettingsAction(Client client, SettingsAction settingsAction) {
@@ -303,6 +313,7 @@ public class GameManager {
         gameRef.useGame(game -> {
             game.start(client, startAction);
             ensureHotPotatoTimer(game);
+            ensureRoundTimer(game);
             updatePublicRegistry(game);
         });
     }
@@ -321,7 +332,7 @@ public class GameManager {
 
     private void scheduleHotPotatoTick(String gameId, int delaySeconds) {
         log.info("GameManager: scheduling hot potato tick for game {} in {}s", gameId, delaySeconds);
-        hotPotatoExecutor.schedule(() -> handleHotPotatoTick(gameId), delaySeconds, TimeUnit.SECONDS);
+        timerExecutor.schedule(() -> handleHotPotatoTick(gameId), delaySeconds, TimeUnit.SECONDS);
     }
 
     private void handleHotPotatoTick(String gameId) {
@@ -346,6 +357,65 @@ public class GameManager {
         } finally {
             closeGameRef(gameRef);
         }
+    }
+
+    /**
+     * Makes sure that a timeout is scheduled for the current round of a game with a round timer. To be called
+     * whenever the round may have changed, while holding the game (inside useGame).
+     */
+    private void ensureRoundTimer(Game game) {
+        int round = game.getRound();
+        synchronized (this) {
+            if (!game.hasRoundTimer()) {
+                roundTimers.remove(game.gameId);
+                return;
+            }
+            Integer scheduledRound = roundTimers.put(game.gameId, round);
+            if (scheduledRound != null && scheduledRound == round) return;
+            if (scheduledRound == null) {
+                // The round just started, or its timer is gone (server restart, or everybody had left):
+                // whoever is back gets the full time
+                game.restartRoundClock();
+            }
+        }
+        long delaySeconds = (long) game.getRoundTimerSeconds() + ROUND_GRACE_SECONDS;
+        log.info("GameManager: scheduling timeout of round {} for game {} in {}s", round, game.gameId, delaySeconds);
+        timerExecutor.schedule(() -> handleRoundTimeout(game.gameId, round), delaySeconds, TimeUnit.SECONDS);
+    }
+
+    private void handleRoundTimeout(String gameId, int round) {
+        if (!isRoundTimerCurrent(gameId, round)) return; // the round was finished in time
+
+        GameRef gameRef = getGameRef(gameId);
+        try {
+            gameRef.useGame(game -> {
+                // check again, now that nobody else can change the game
+                if (!isRoundTimerCurrent(gameId, round)) return;
+                synchronized (this) {
+                    roundTimers.remove(gameId);
+                }
+                if (game == null) return;
+                try {
+                    if (game.finishRoundAfterTimeout()) {
+                        ensureRoundTimer(game);
+                    }
+                    // otherwise nobody is connected: the timer starts again when somebody is back
+                } catch (IOException e) {
+                    log.error("Error finishing round {} of game {} after its timeout", round, gameId, e);
+                    ensureRoundTimer(game); // try again later
+                }
+            });
+        } catch (RuntimeException e) {
+            // the executor would swallow it silently
+            log.error("Round timeout failed for game {}", gameId, e);
+        } finally {
+            closeGameRef(gameRef);
+        }
+    }
+
+    private synchronized boolean isRoundTimerCurrent(String gameId, int round) {
+        Integer scheduledRound = roundTimers.get(gameId);
+        return scheduledRound != null && scheduledRound == round;
     }
 
     public void handleVoteAction(Client client, VoteAction voteAction) {
@@ -378,6 +448,7 @@ public class GameManager {
         }
         gameRef.useGame(game -> {
             game.type(client, typeAction);
+            ensureRoundTimer(game);
         });
     }
 
@@ -545,6 +616,7 @@ public class GameManager {
         gameRef.useGame(game -> {
             try {
                 game.draw(client, image);
+                ensureRoundTimer(game);
             } catch (IOException e) {
                 log.error("Error handling draw action for client {}", client.getId(), e);
             }
