@@ -16,7 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -51,7 +51,7 @@ class DuplicateNameGameTests {
         }
 
         String state() {
-            return lastState.get("state").asText();
+            return lastState.get("state").asString();
         }
     }
 
@@ -76,7 +76,7 @@ class DuplicateNameGameTests {
         assertFalse(game.join(impostor.client, new JoinAction(GAME_ID, impostor.playerId, "Alice", "B", null)));
 
         assertEquals("nameTaken", impostor.state());
-        assertEquals("Alice", impostor.lastState.get("name").asText());
+        assertEquals("Alice", impostor.lastState.get("name").asString());
         assertEquals(1, playerCount(creator));
     }
 

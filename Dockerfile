@@ -1,18 +1,19 @@
 # Stage 1 - build the webapp
-FROM docker.io/node:20-bullseye AS build-webapp
+FROM docker.io/node:26-trixie AS build-webapp
 WORKDIR /usr/src/app
 
 # first copy only dependency definitions, because these change less often and therefore allow docker to cache the build results better
 COPY tdt-webapp/package.json tdt-webapp/yarn.lock ./
-RUN corepack enable
-RUN yarn --network-timeout 100000
+# Node no longer ships with corepack, which provides the Yarn version pinned in package.json
+RUN npm install --global corepack && corepack enable
+RUN yarn install --immutable
 
 COPY tdt-webapp/ ./
-RUN yarn --network-timeout 100000
+RUN yarn install --immutable
 RUN yarn run build
 
 # Stage 2 - build the server
-FROM docker.io/eclipse-temurin:21-jdk-jammy AS build-server
+FROM docker.io/eclipse-temurin:21-jdk-noble AS build-server
 WORKDIR /opt/tdt-src/
 
 COPY tdt-server/gradle/ ./gradle/

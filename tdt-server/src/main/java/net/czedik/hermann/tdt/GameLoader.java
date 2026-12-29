@@ -3,6 +3,8 @@ package net.czedik.hermann.tdt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import tools.jackson.core.JacksonException;
+
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,7 +58,7 @@ public class GameLoader {
         } catch (NoSuchFileException e) {
             log.info("Cannot load unknown game {} (no state file)", gameId);
             return null;
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.error("Error loading game {}", gameId, e);
             return null;
         }

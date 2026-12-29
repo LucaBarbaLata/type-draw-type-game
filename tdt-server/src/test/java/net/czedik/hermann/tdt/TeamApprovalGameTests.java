@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -72,13 +72,13 @@ class TeamApprovalGameTests {
 
         /** The state name of the last message received. */
         String state() {
-            return messages.get(messages.size() - 1).get("state").asText();
+            return messages.get(messages.size() - 1).get("state").asString();
         }
 
         /** The last message with the given state, so a relayed event does not hide the player state (or vice versa). */
         JsonNode lastMessage(String state) {
             for (int i = messages.size() - 1; i >= 0; i--) {
-                if (messages.get(i).get("state").asText().equals(state)) return messages.get(i);
+                if (messages.get(i).get("state").asString().equals(state)) return messages.get(i);
             }
             return null;
         }
@@ -86,7 +86,7 @@ class TeamApprovalGameTests {
         /** Whether a message with that state arrived since the last {@link #mark()}. */
         boolean received(String state) {
             return messages.subList(mark, messages.size()).stream()
-                    .anyMatch(m -> m.get("state").asText().equals(state));
+                    .anyMatch(m -> m.get("state").asString().equals(state));
         }
 
         /** Starts a fresh observation window: only messages sent from now on count as received. */

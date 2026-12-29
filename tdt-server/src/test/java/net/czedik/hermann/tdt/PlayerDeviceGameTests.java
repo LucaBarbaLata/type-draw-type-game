@@ -16,7 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -72,11 +72,11 @@ class PlayerDeviceGameTests {
         TestClient bob = new TestClient("bob");
         assertTrue(game.join(bob.client, new JoinAction(GAME_ID, bob.playerId, "Bob", "B", DeviceType.MOBILE)));
 
-        assertEquals("DESKTOP", deviceOf(creator, 0).asText());
-        assertEquals("MOBILE", deviceOf(creator, 1).asText());
+        assertEquals("DESKTOP", deviceOf(creator, 0).asString());
+        assertEquals("MOBILE", deviceOf(creator, 1).asString());
         // and Bob's own lobby says the same about both of them
-        assertEquals("DESKTOP", deviceOf(bob, 0).asText());
-        assertEquals("MOBILE", deviceOf(bob, 1).asText());
+        assertEquals("DESKTOP", deviceOf(bob, 0).asString());
+        assertEquals("MOBILE", deviceOf(bob, 1).asString());
     }
 
     @Test
@@ -133,6 +133,6 @@ class PlayerDeviceGameTests {
 
         assertEquals(1, bob.lastState.get("players").size());
         assertTrue(bob.lastState.get("players").get(0).get("isCreator").asBoolean());
-        assertEquals("MOBILE", deviceOf(bob, 0).asText());
+        assertEquals("MOBILE", deviceOf(bob, 0).asString());
     }
 }
