@@ -6,8 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +60,9 @@ public class GameManager {
 
     // guarded by this
     private final Map<String, PublicGameInfo> publicGamesRegistry = new HashMap<>();
+
+    // IDs of the Hot Potato games that have a tick scheduled. guarded by this
+    private final Set<String> hotPotatoTimers = new HashSet<>();
 
     private final Path gamesPath;
 
@@ -121,6 +126,8 @@ public class GameManager {
                     handleGameUnknown(client);
                     return false;
                 }
+                // Timers do not survive a server restart, so the first one back in the game starts it again
+                ensureHotPotatoTimer(game);
                 return actionHandler.apply(game);
             });
         } finally {
@@ -295,11 +302,21 @@ public class GameManager {
         }
         gameRef.useGame(game -> {
             game.start(client, startAction);
-            if (game.isHotPotatoActive()) {
-                scheduleHotPotatoTick(game.gameId, game.getHotPotatoTickDelay());
-            }
+            ensureHotPotatoTimer(game);
             updatePublicRegistry(game);
         });
+    }
+
+    /**
+     * Schedules the next tick of a running Hot Potato game, unless one is scheduled already: a game must never have
+     * two timers, or its rotations advance too early. Only call this while holding the game (inside useGame).
+     */
+    private void ensureHotPotatoTimer(Game game) {
+        if (!game.isHotPotatoActive()) return;
+        synchronized (this) {
+            if (!hotPotatoTimers.add(game.gameId)) return;
+        }
+        scheduleHotPotatoTick(game.gameId, game.getHotPotatoTickDelay());
     }
 
     private void scheduleHotPotatoTick(String gameId, int delaySeconds) {
@@ -311,13 +328,21 @@ public class GameManager {
         log.info("GameManager: hot potato tick firing for game {}", gameId);
         GameRef gameRef = getGameRef(gameId);
         try {
-            int nextDelay = gameRef.useGame(game -> {
-                if (game == null) return 0;
-                return game.hotPotatoTick();
+            gameRef.useGame(game -> {
+                synchronized (this) {
+                    hotPotatoTimers.remove(gameId);
+                }
+                if (game == null) return;
+                try {
+                    game.hotPotatoTick();
+                } finally {
+                    // even if this tick failed, the game must not be left without a timer
+                    ensureHotPotatoTimer(game);
+                }
             });
-            if (nextDelay > 0) {
-                scheduleHotPotatoTick(gameId, nextDelay);
-            }
+        } catch (RuntimeException e) {
+            // the executor would swallow it silently
+            log.error("Hot potato tick failed for game {}", gameId, e);
         } finally {
             closeGameRef(gameRef);
         }
@@ -401,6 +426,7 @@ public class GameManager {
         }
         gameRef.useGame(game -> {
             game.kick(client, kickAction);
+            updatePublicRegistry(game);
         });
     }
 

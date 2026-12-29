@@ -443,12 +443,14 @@ public class Game {
 
     private SpectatorState buildSpectatorState() {
         FrontendStory[] partialStories = mapPartialStories();
-        List<Player> notFinished = getNotFinishedPlayers();
+        // Hot Potato has rotations instead of rounds, and no gameMatrix
+        boolean hotPotato = gameState.gameMode == GameMode.HOT_POTATO;
+        List<Player> notFinished = hotPotato ? getHotPotatoNotSubmittedPlayers() : getNotFinishedPlayers();
         List<PlayerInfo> waitingFor = mapPlayersToPlayerInfos(notFinished);
         List<SpectatorCurrentDrawing> currentDrawings = buildCurrentDrawings(notFinished);
         return new SpectatorState(
-                gameState.round + 1,
-                gameState.gameMatrix.length,
+                (hotPotato ? gameState.hotPotatoCurrentRotation : gameState.round) + 1,
+                hotPotato ? gameState.hotPotatoTotalRotations : gameState.gameMatrix.length,
                 mapPlayersToPlayerInfos(gameState.players),
                 waitingFor,
                 partialStories,
@@ -664,10 +666,7 @@ public class Game {
 
         if (gameState.hotPotatoSubmitted.contains(player.id())) {
             // Player already submitted for this rotation — show waiting screen
-            List<Player> waitingFor = gameState.players.stream()
-                    .filter(p -> !gameState.hotPotatoSubmitted.contains(p.id()))
-                    .collect(Collectors.toList());
-            return new WaitForRoundFinishState(mapPlayersToPlayerInfos(waitingFor), false, "draw", List.copyOf(roundChatMessages), gameState.chatEnabled);
+            return new WaitForRoundFinishState(mapPlayersToPlayerInfos(getHotPotatoNotSubmittedPlayers()), false, "draw", List.copyOf(roundChatMessages), gameState.chatEnabled);
         }
 
         int storyIndex = gameState.hotPotatoMatrix[rotation][playerIndex];
@@ -691,6 +690,12 @@ public class Game {
                 mode,
                 spectatorClients.size()
         );
+    }
+
+    private List<Player> getHotPotatoNotSubmittedPlayers() {
+        return gameState.players.stream()
+                .filter(p -> !gameState.hotPotatoSubmitted.contains(p.id()))
+                .collect(Collectors.toList());
     }
 
     private PlayerState getWaitForRoundFinishedState() {
@@ -848,7 +853,8 @@ public class Game {
     }
 
     private Player getPlayerForStoryInRound(int storyIndex, int roundNo) {
-        int previousPlayerIndexForStory = ArrayUtils.indexOf(gameState.gameMatrix[roundNo], storyIndex);
+        int[][] matrix = gameState.gameMode == GameMode.HOT_POTATO ? gameState.hotPotatoMatrix : gameState.gameMatrix;
+        int previousPlayerIndexForStory = ArrayUtils.indexOf(matrix[roundNo], storyIndex);
         return gameState.players.get(previousPlayerIndexForStory);
     }
 
@@ -1172,14 +1178,13 @@ public class Game {
 
     /**
      * Called by the external timer (GameManager) at the end of each hot potato drawing interval
-     * plus a 5-second submission grace period.
-     *
-     * @return delay in seconds before the next tick should fire, or 0 if the game is now finished
+     * plus a 5-second submission grace period. The game is still {@link #isHotPotatoActive() active} afterwards
+     * if another tick is needed.
      */
-    public int hotPotatoTick() {
+    public void hotPotatoTick() {
         if (gameState.gameMode != GameMode.HOT_POTATO || gameState.state != GameState.State.Started) {
             log.warn("Game {}: hotPotatoTick called in unexpected state", gameId);
-            return 0;
+            return;
         }
 
         gameState.hotPotatoCurrentRotation++;
@@ -1194,20 +1199,19 @@ public class Game {
             gameState.state = GameState.State.Finished;
             storeState();
             updateStateForAllPlayers();
-            return 0;
+            return;
         }
 
         storeState();
         updateStateForAllPlayers();
-        // Next tick fires after interval + 5s grace window
-        return gameState.hotPotatoIntervalSeconds + 5;
     }
 
-    /** Returns true when the game is in Hot Potato mode and has just started (used by GameManager to schedule first tick). */
+    /** Whether a Hot Potato game is in progress, which means it needs a timer (see GameManager). */
     public boolean isHotPotatoActive() {
         return gameState.gameMode == GameMode.HOT_POTATO && gameState.state == GameState.State.Started;
     }
 
+    /** Seconds until the next tick: the drawing interval plus the 5s grace window for submissions. */
     public int getHotPotatoTickDelay() {
         return gameState.hotPotatoIntervalSeconds + 5;
     }

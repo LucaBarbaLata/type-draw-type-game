@@ -1,6 +1,8 @@
 package net.czedik.hermann.tdt;
 
 import net.czedik.hermann.tdt.playerstate.PlayerState;
+import net.czedik.hermann.tdt.playerstate.SpectatorState;
+import net.czedik.hermann.tdt.playerstate.TeamStrokeEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.PingMessage;
@@ -24,7 +26,13 @@ public class Client {
 
     public void send(PlayerState state) {
         String stateJson = JSONHelper.objectToJsonString(state);
-        log.info("Sending player state to client {}: {}", getId(), stateJson);
+        // never log the content: states can embed whole images (spectator snapshots, team canvas)
+        if (state instanceof TeamStrokeEvent || state instanceof SpectatorState) {
+            // sent continuously while somebody is drawing
+            log.debug("Sending state {} to client {} ({} chars)", state.getState(), getId(), stateJson.length());
+        } else {
+            log.info("Sending state {} to client {} ({} chars)", state.getState(), getId(), stateJson.length());
+        }
         try {
             // synchronized, because WebSocketSession.sendMessage(.) does not allow concurrent sending
             synchronized (this) {

@@ -81,9 +81,15 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     public void handleTextMessage(WebSocketSession session, TextMessage message) throws JsonProcessingException {
         Client client = Objects.requireNonNull(clients.get(session));
         String payload = message.getPayload();
-        log.info("Client {} sent message: {}", client.getId(), payload);
         JsonNode actionMessage = JSONHelper.stringToJsonNode(payload);
         String action = actionMessage.get("action").asText();
+        // never log the content: messages can embed whole images (replays, spectator snapshots, team canvas)
+        if ("teamStroke".equals(action) || "spectatorSnapshot".equals(action)) {
+            // sent continuously while somebody is drawing
+            log.debug("Client {} sent action {} ({} chars)", client.getId(), action, payload.length());
+        } else {
+            log.info("Client {} sent action {} ({} chars)", client.getId(), action, payload.length());
+        }
         JsonNode content = actionMessage.get("content");
         if ("access".equals(action)) {
             AccessAction accessAction = JSONHelper.objectMapper.treeToValue(content, AccessAction.class);
