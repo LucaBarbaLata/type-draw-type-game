@@ -1,4 +1,5 @@
 **/.*
+!/tdt-webapp/.yarnrc.yml
 
 /resources-not-in-git/
 

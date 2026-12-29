@@ -142,7 +142,7 @@ const DrawCanvas = ({
   brushPixelSize: number;
   tool: DrawTool;
   gameMode?: GameMode;
-  imageProviderRef: React.MutableRefObject<ImageProvider | undefined>;
+  imageProviderRef: React.RefObject<ImageProvider | undefined>;
   handleScaleChange: (scale: number) => void;
   onStrokeEnd?: () => void;
   onStrokeComplete?: () => void;

@@ -15,8 +15,8 @@ const GameFinishedAnimation = ({
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const animationClickRef =
     React.useRef<
-      (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void
-    >();
+      ((event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void) | undefined
+    >(undefined);
   const onExplosionRef = React.useRef(onExplosion);
   onExplosionRef.current = onExplosion;
 

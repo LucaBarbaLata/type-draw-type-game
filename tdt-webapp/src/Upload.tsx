@@ -40,7 +40,7 @@ const Upload = ({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const blobRef = React.useRef<Blob | null>(null);
-  const sendTimeoutRef = React.useRef<number | undefined>();
+  const sendTimeoutRef = React.useRef<number | undefined>(undefined);
 
   // The preview is always an object URL of a blob we hold, never a string taken from storage (issue #55)
   const previewUrlRef = React.useRef<string | null>(null);
