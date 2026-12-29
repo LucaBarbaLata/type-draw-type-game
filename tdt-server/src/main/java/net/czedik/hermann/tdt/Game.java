@@ -35,6 +35,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import tools.jackson.core.JacksonException;
+
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.RematchAction;
 import net.czedik.hermann.tdt.actions.SpectatorSnapshotAction;
@@ -1887,7 +1889,7 @@ public class Game {
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tempFile, stateFile, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.error("Game {}: Error storing state", gameId, e);
         }
     }

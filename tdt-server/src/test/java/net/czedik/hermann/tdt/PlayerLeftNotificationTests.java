@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.BanAction;
@@ -60,7 +60,7 @@ class PlayerLeftNotificationTests {
         /** The last message with the given state, so an event does not hide the player state (or vice versa). */
         JsonNode lastMessage(String state) {
             for (int i = messages.size() - 1; i >= 0; i--) {
-                if (messages.get(i).get("state").asText().equals(state)) return messages.get(i);
+                if (messages.get(i).get("state").asString().equals(state)) return messages.get(i);
             }
             return null;
         }
@@ -70,7 +70,7 @@ class PlayerLeftNotificationTests {
         }
 
         String state() {
-            return messages.get(messages.size() - 1).get("state").asText();
+            return messages.get(messages.size() - 1).get("state").asString();
         }
     }
 
@@ -96,14 +96,14 @@ class PlayerLeftNotificationTests {
     private static void assertLeftEvent(TestClient client, String name, String reason) {
         JsonNode event = client.lastMessage("playerLeft");
         assertNotNull(event, "expected a playerLeft event");
-        assertEquals(name, event.get("player").get("name").asText());
-        assertEquals(reason, event.get("reason").asText());
+        assertEquals(name, event.get("player").get("name").asString());
+        assertEquals(reason, event.get("reason").asString());
     }
 
     private static void assertRejoinedEvent(TestClient client, String name) {
         JsonNode event = client.lastMessage("playerRejoined");
         assertNotNull(event, "expected a playerRejoined event");
-        assertEquals(name, event.get("player").get("name").asText());
+        assertEquals(name, event.get("player").get("name").asString());
     }
 
     @Test

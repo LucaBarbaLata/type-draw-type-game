@@ -17,8 +17,8 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.BanAction;
@@ -78,11 +78,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
     }
 
     @Override
-    public void handleTextMessage(WebSocketSession session, TextMessage message) throws JsonProcessingException {
+    public void handleTextMessage(WebSocketSession session, TextMessage message) throws JacksonException {
         Client client = Objects.requireNonNull(clients.get(session));
         String payload = message.getPayload();
         JsonNode actionMessage = JSONHelper.stringToJsonNode(payload);
-        String action = actionMessage.get("action").asText();
+        String action = actionMessage.get("action").asString();
         // never log the content: messages can embed whole images (replays, spectator snapshots, team canvas)
         if ("teamStroke".equals(action) || "spectatorSnapshot".equals(action)) {
             // sent continuously while somebody is drawing

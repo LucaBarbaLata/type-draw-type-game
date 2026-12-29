@@ -21,7 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -111,7 +111,7 @@ class HotPotatoGameTests {
         TestClient spectator = new TestClient("spectator");
         gameManager.handleAccessAction(spectator.client, new AccessAction(gameId, "somebody"));
 
-        assertEquals("spectator", spectator.last().get("state").asText());
+        assertEquals("spectator", spectator.last().get("state").asString());
         assertEquals(1, spectator.last().get("round").asInt());
         assertEquals(3, spectator.last().get("rounds").asInt());
         assertEquals(2, spectator.last().get("waitingForPlayers").size());
@@ -119,9 +119,9 @@ class HotPotatoGameTests {
         gameManager.handleReceiveDrawing(alice.client, ByteBuffer.wrap(new byte[] { 1 }));
 
         assertEquals(1, spectator.last().get("waitingForPlayers").size());
-        assertEquals("Bob", spectator.last().get("waitingForPlayers").get(0).get("name").asText());
+        assertEquals("Bob", spectator.last().get("waitingForPlayers").get(0).get("name").asString());
         JsonNode drawing = spectator.last().get("stories").get(0).get("elements").get(0);
-        assertEquals("Alice", drawing.get("player").get("name").asText());
+        assertEquals("Alice", drawing.get("player").get("name").asString());
 
         tick();
         assertEquals(2, spectator.last().get("round").asInt());
@@ -129,8 +129,8 @@ class HotPotatoGameTests {
 
         tick();
         tick();
-        assertEquals("stories", spectator.last().get("state").asText());
-        assertEquals("stories", alice.last().get("state").asText());
+        assertEquals("stories", spectator.last().get("state").asString());
+        assertEquals("stories", alice.last().get("state").asString());
     }
 
     @Test

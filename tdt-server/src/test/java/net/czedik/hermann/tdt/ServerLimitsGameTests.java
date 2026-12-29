@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.ChatAction;
@@ -54,7 +54,7 @@ class ServerLimitsGameTests {
         }
 
         String state() {
-            return lastState.get("state").asText();
+            return lastState.get("state").asString();
         }
     }
 
@@ -151,7 +151,7 @@ class ServerLimitsGameTests {
 
         JsonNode messages = creator.lastState.get("chatMessages");
         assertEquals(2, messages.size());
-        assertEquals("two", messages.get(0).get("text").asText());
-        assertEquals("three", messages.get(1).get("text").asText());
+        assertEquals("two", messages.get(0).get("text").asString());
+        assertEquals("three", messages.get(1).get("text").asString());
     }
 }

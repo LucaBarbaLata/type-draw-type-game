@@ -257,7 +257,7 @@ pre-config-file flags `--storage.dir=…` and `--websocket.allowed-origins=…` 
 
 ### Backend
 
-Spring Boot 3 / Java 21, built with Gradle.
+Spring Boot 4 / Java 21, built with Gradle.
 
 ```bash
 cd tdt-server
@@ -296,7 +296,7 @@ frontend test suite.
 | Layer | Stack |
 |---|---|
 | Frontend | React 18, TypeScript 5, Vite 5, styled-components 6 |
-| Backend | Spring Boot 3.3, Java 21, Gradle |
+| Backend | Spring Boot 4.2, Java 21, Gradle |
 | Real-time | WebSocket (Spring) |
 | Audio | Web Audio API (fully synthesized) |
 | Container | Docker multi-stage build, Eclipse Temurin JRE 21 |

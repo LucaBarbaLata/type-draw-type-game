@@ -25,7 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -72,7 +72,7 @@ class RoundTimerTests {
         }
 
         String state() {
-            return last().get("state").asText();
+            return last().get("state").asString();
         }
     }
 
@@ -118,7 +118,7 @@ class RoundTimerTests {
     }
 
     private byte[] imageFile(JsonNode element) throws IOException {
-        String src = element.get("content").asText();
+        String src = element.get("content").asString();
         return Files.readAllBytes(gameManager.getGameDir(gameId).resolve(src.substring(src.lastIndexOf('/') + 1)));
     }
 
@@ -131,12 +131,12 @@ class RoundTimerTests {
 
         timeout(0);
         assertEquals("draw", alice.state());
-        assertEquals("(no response)", alice.last().get("text").asText());
+        assertEquals("(no response)", alice.last().get("text").asString());
 
         timeout(1);
         assertEquals("stories", alice.state());
-        int catStory = element(0, 0).get("content").asText().equals("a cat") ? 0 : 1;
-        assertEquals("a cat", element(catStory, 0).get("content").asText());
+        int catStory = element(0, 0).get("content").asString().equals("a cat") ? 0 : 1;
+        assertEquals("a cat", element(catStory, 0).get("content").asString());
         assertArrayEquals(PNG_MAGIC, Arrays.copyOf(imageFile(element(catStory, 1)), 4));
     }
 
@@ -215,8 +215,8 @@ class RoundTimerTests {
 
         timeout(1);
         assertEquals("stories", bob.state());
-        assertEquals("photo", element(0, 0).get("type").asText());
-        assertEquals("photo", element(1, 0).get("type").asText());
+        assertEquals("photo", element(0, 0).get("type").asString());
+        assertEquals("photo", element(1, 0).get("type").asString());
     }
 
     @Test

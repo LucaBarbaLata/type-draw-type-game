@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -59,7 +59,7 @@ class LobbyCreatorTests {
         }
 
         String state() {
-            return last().get("state").asText();
+            return last().get("state").asString();
         }
     }
 
@@ -93,9 +93,9 @@ class LobbyCreatorTests {
         String creator = null;
         for (JsonNode player : players) {
             if (player.get("isCreator").asBoolean()) {
-                assertNotNull(player.get("name").asText());
+                assertNotNull(player.get("name").asString());
                 assertTrue(creator == null, "a lobby must not have two creators");
-                creator = player.get("name").asText();
+                creator = player.get("name").asString();
             }
         }
         assertNotNull(creator, "a lobby must always have a creator");

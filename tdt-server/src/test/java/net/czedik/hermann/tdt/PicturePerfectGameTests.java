@@ -27,7 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -73,7 +73,7 @@ class PicturePerfectGameTests {
         }
 
         String state() {
-            return lastState.get("state").asText();
+            return lastState.get("state").asString();
         }
     }
 
@@ -120,7 +120,7 @@ class PicturePerfectGameTests {
             assertEquals("upload", player.state());
             assertEquals(1, player.lastState.get("round").asInt());
             assertEquals(2, player.lastState.get("rounds").asInt());
-            assertEquals("PICTURE_PERFECT", player.lastState.get("gameMode").asText());
+            assertEquals("PICTURE_PERFECT", player.lastState.get("gameMode").asString());
         }
     }
 
@@ -153,7 +153,7 @@ class PicturePerfectGameTests {
 
         game.draw(players.get(0).client, ByteBuffer.wrap(JPEG_BYTES));
         assertEquals("waitForRoundFinish", players.get(0).state());
-        assertEquals("upload", players.get(0).lastState.get("roundKind").asText());
+        assertEquals("upload", players.get(0).lastState.get("roundKind").asString());
         assertEquals("upload", players.get(1).state());
         assertEquals(1, players.get(1).lastState.get("finishedPlayers").size());
 
@@ -172,13 +172,13 @@ class PicturePerfectGameTests {
             assertEquals("draw", player.state());
             assertEquals(2, player.lastState.get("round").asInt());
             assertEquals(2, player.lastState.get("rounds").asInt());
-            assertEquals("", player.lastState.get("text").asText());
-            String referenceImageSrc = player.lastState.get("referenceImageSrc").asText();
+            assertEquals("", player.lastState.get("text").asString());
+            String referenceImageSrc = player.lastState.get("referenceImageSrc").asString();
             assertTrue(referenceImageSrc.startsWith("/api/image/" + GAME_ID + "/"), referenceImageSrc);
             assertTrue(referenceImageSrc.endsWith(".jpg") || referenceImageSrc.endsWith(".png"), referenceImageSrc);
             photoUrls.add(referenceImageSrc);
             // nobody redraws their own photo
-            String textWriter = player.lastState.get("textWriter").get("name").asText();
+            String textWriter = player.lastState.get("textWriter").get("name").asString();
             assertNotEquals(ownName(player), textWriter);
         }
         assertEquals(players.size(), photoUrls.size(), "every photo is redrawn exactly once");
@@ -231,12 +231,12 @@ class PicturePerfectGameTests {
         JsonNode currentDrawings = spectator.lastState.get("currentDrawings");
         assertEquals(players.size(), currentDrawings.size());
         for (JsonNode drawing : currentDrawings) {
-            assertEquals("", drawing.get("prompt").asText());
-            assertTrue(drawing.get("promptImageSrc").asText().startsWith("/api/image/"));
+            assertEquals("", drawing.get("prompt").asString());
+            assertTrue(drawing.get("promptImageSrc").asString().startsWith("/api/image/"));
         }
         // spectators see the uploaded photos as the first element of the partial stories
         for (JsonNode story : spectator.lastState.get("stories")) {
-            assertEquals("photo", story.get("elements").get(0).get("type").asText());
+            assertEquals("photo", story.get("elements").get(0).get("type").asString());
         }
         assertFalse(spectator.lastState.get("stories").isEmpty());
     }

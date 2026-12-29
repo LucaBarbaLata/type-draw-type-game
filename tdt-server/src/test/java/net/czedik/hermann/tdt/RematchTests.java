@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import net.czedik.hermann.tdt.actions.AccessAction;
 import net.czedik.hermann.tdt.actions.JoinAction;
@@ -65,7 +65,7 @@ class RematchTests {
         /** The last player state it was sent, skipping the one-off toast events. */
         JsonNode last() {
             for (int i = messages.size() - 1; i >= 0; i--) {
-                String state = messages.get(i).get("state").asText();
+                String state = messages.get(i).get("state").asString();
                 if (!state.equals("playerLeft") && !state.equals("playerRejoined")) {
                     return messages.get(i);
                 }
@@ -74,12 +74,12 @@ class RematchTests {
         }
 
         List<String> events() {
-            return messages.stream().map(m -> m.get("state").asText())
+            return messages.stream().map(m -> m.get("state").asString())
                     .filter(s -> s.equals("playerLeft") || s.equals("playerRejoined")).toList();
         }
 
         String state() {
-            return last().get("state").asText();
+            return last().get("state").asString();
         }
     }
 
@@ -124,8 +124,8 @@ class RematchTests {
 
     private static String rematchGameId(TestClient c) {
         for (JsonNode message : c.messages) {
-            if (message.get("state").asText().equals("rematch")) {
-                return message.get("newGameId").asText();
+            if (message.get("state").asString().equals("rematch")) {
+                return message.get("newGameId").asString();
             }
         }
         throw new AssertionError(c.name + " was never sent the rematch");
@@ -134,7 +134,7 @@ class RematchTests {
     private static List<String> playerNames(JsonNode lobbyState) {
         List<String> names = new ArrayList<>();
         for (JsonNode player : lobbyState.get("players")) {
-            names.add(player.get("name").asText());
+            names.add(player.get("name").asString());
         }
         return names;
     }
@@ -200,7 +200,7 @@ class RematchTests {
 
         TestClient carolBack = connect(finishedGameId, carol.playerId, carol.name);
         assertEquals("stories", carolBack.state());
-        assertEquals(newGameId, carolBack.last().get("rematchGameId").asText());
+        assertEquals(newGameId, carolBack.last().get("rematchGameId").asString());
         gameManager.handleRematchAction(carolBack.client);
 
         assertEquals(newGameId, rematchGameId(carolBack));
