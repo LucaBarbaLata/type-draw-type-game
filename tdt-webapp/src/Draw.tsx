@@ -92,7 +92,7 @@ const Draw = ({
   cacheKey?: string;
   initialImageUrl?: string;
   partnerCursor?: { x: number; y: number; name: string } | null;
-  imageProviderRef?: React.MutableRefObject<ImageProvider | undefined>;
+  imageProviderRef?: React.RefObject<ImageProvider | undefined>;
   spectatorCount?: number;
   finishedPlayers?: PlayerInfo[];
 }) => {
@@ -128,7 +128,7 @@ const Draw = ({
   const [showReferenceLarge, setShowReferenceLarge] = React.useState(false);
 
   const [submitted, setSubmitted] = React.useState(false);
-  const internalImageProviderRef = React.useRef<ImageProvider | undefined>();
+  const internalImageProviderRef = React.useRef<ImageProvider | undefined>(undefined);
   const imageProviderRef = imageProviderRefProp ?? internalImageProviderRef;
   const submittedRef = React.useRef(false);
 

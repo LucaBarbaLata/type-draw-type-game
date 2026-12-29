@@ -3,7 +3,7 @@ FROM docker.io/node:26-trixie AS build-webapp
 WORKDIR /usr/src/app
 
 # first copy only dependency definitions, because these change less often and therefore allow docker to cache the build results better
-COPY tdt-webapp/package.json tdt-webapp/yarn.lock ./
+COPY tdt-webapp/package.json tdt-webapp/yarn.lock tdt-webapp/.yarnrc.yml ./
 # Node no longer ships with corepack, which provides the Yarn version pinned in package.json
 RUN npm install --global corepack && corepack enable
 RUN yarn install --immutable

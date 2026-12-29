@@ -276,7 +276,7 @@ the same way the production jar does.
 
 ### Frontend
 
-React 18 / TypeScript / Vite, built with Yarn.
+React 19 / TypeScript / Vite, built with Yarn.
 
 ```bash
 cd tdt-webapp
@@ -295,7 +295,7 @@ frontend test suite.
 
 | Layer | Stack |
 |---|---|
-| Frontend | React 18, TypeScript 5, Vite 5, styled-components 6 |
+| Frontend | React 19, TypeScript 5, Vite 8, styled-components 6 |
 | Backend | Spring Boot 4.2, Java 21, Gradle |
 | Real-time | WebSocket (Spring) |
 | Audio | Web Audio API (fully synthesized) |

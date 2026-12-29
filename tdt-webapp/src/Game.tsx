@@ -270,7 +270,7 @@ const Game = () => {
 
   // Team mode: partner cursor position (canvas coordinates) and draw canvas ref
   const [partnerCursor, setPartnerCursor] = React.useState<{ x: number; y: number; name: string } | null>(null);
-  const imageProviderRef = React.useRef<import("./DrawCanvas").ImageProvider | undefined>();
+  const imageProviderRef = React.useRef<import("./DrawCanvas").ImageProvider | undefined>(undefined);
   // Team mode: round for which the server asked us (rather than our partner) to upload the team's drawing
   const [teamSubmitRound, setTeamSubmitRound] = React.useState<number | null>(null);
   // Team mode: track the current draw round so teamStroke messages include the correct round number
@@ -316,7 +316,7 @@ const Game = () => {
 
   React.useEffect(() => () => clearToasts(), []);
 
-  const socketRef = React.useRef<WebSocket>();
+  const socketRef = React.useRef<WebSocket | undefined>(undefined);
 
   const send = (action: Action) => {
     socketRef.current!.send(JSON.stringify(action));
